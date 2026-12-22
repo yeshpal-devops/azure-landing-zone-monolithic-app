@@ -1,0 +1,33 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "unsafe-example"
+  },
+  "spec": {
+    "template": {
+      "spec": {
+        "hostNetwork": true,
+        "volumes": [
+          {
+            "name": "host",
+            "hostPath": {
+              "path": "/tmp"
+            }
+          }
+        ],
+        "containers": [
+          {
+            "name": "unsafe",
+            "image": "example.invalid/demo:latest",
+            "securityContext": {
+              "privileged": true,
+              "runAsUser": 0,
+              "allowPrivilegeEscalation": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}
