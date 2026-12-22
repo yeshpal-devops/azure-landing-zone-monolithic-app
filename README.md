@@ -1,426 +1,72 @@
-<div align="center">
+# Azure Landing Zone — Monolithic Application
 
-# ☁️ Azure Landing Zone – Monolithic Application
+**Terraform · Microsoft Azure · Azure DevOps · Environment Governance**
 
-### Enterprise-style Azure Infrastructure as Code with Terraform + Azure DevOps
+![Azure landing zone delivery architecture](docs/engineering-architecture.svg)
 
-<p>
-  <img src="https://img.shields.io/badge/Microsoft%20Azure-Cloud-0078D4?logo=microsoftazure&logoColor=white" alt="Azure">
-  <img src="https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white" alt="Terraform">
-  <img src="https://img.shields.io/badge/Azure%20DevOps-CI%2FCD-0078D7?logo=azuredevops&logoColor=white" alt="Azure DevOps">
-  <img src="https://img.shields.io/badge/Environment-Dev%20%7C%20QA%20%7C%20UAT%20%7C%20Prod-2ea44f" alt="Environments">
-  <img src="https://img.shields.io/badge/Security-RBAC%20%7C%20Secrets%20%7C%20Approvals-555" alt="Security">
-</p>
+[Technical design notes](docs/engineering-notes.md) · [Original high-level architecture image](docs/Architecture.png) · [HLD](docs/HLD.md) · [LLD](docs/LLD.md)
 
-<p>
-  <b>Reusable modules</b> • <b>Environment isolation</b> • <b>Remote state</b> • <b>CI/CD</b> • <b>Production controls</b>
-</p>
+## Engineering objective
 
-</div>
+This repository models a reviewable multi-environment IaC release process. Dev, QA, UAT and Prod directories call reusable modules; the core environment roots reference resource groups, storage, virtual networking and subnets. Other compute, security, load-balancing and monitoring modules remain building blocks. These are reference configurations, not a verified landing-zone deployment.
 
----
-
-## 📌 Project Overview
-
-This repository demonstrates how to build and manage a **multi-environment Azure infrastructure platform** using Terraform and Azure DevOps.
-
-The project follows an enterprise-style layout with reusable Terraform modules, isolated environment configurations, Azure Storage-based remote state, pull-request validation, deployment pipelines, and production approval controls.
-
-### 🎯 Goals
-
-- Build repeatable Azure infrastructure with Terraform
-- Separate Dev, QA, UAT, and Production environments
-- Reuse infrastructure modules instead of duplicating resource definitions
-- Store Terraform state remotely in Azure Storage
-- Validate infrastructure changes through CI
-- Deploy infrastructure through Azure DevOps CD
-- Keep credentials and secrets outside Git
-- Apply stronger controls to production changes
-
----
-
-## 🏗️ Visual Architecture
-
-```mermaid
-flowchart TB
-    DEV[Developer] --> PR[Pull Request]
-    PR --> CI[Azure DevOps CI]
-    CI --> FMT[Terraform Format]
-    FMT --> VALIDATE[Terraform Validate]
-    VALIDATE --> PLAN[Terraform Plan]
-    PLAN --> CD[Azure DevOps CD]
-
-    CD --> DEVENV[Dev Environment]
-    DEVENV --> QA[QA Environment]
-    QA --> UAT[UAT Environment]
-    UAT --> APPROVAL[Production Approval]
-    APPROVAL --> PROD[Production Environment]
-
-    DEVENV --> MOD[Reusable Terraform Modules]
-    QA --> MOD
-    UAT --> MOD
-    PROD --> MOD
-
-    DEVENV --> STATE[(Azure Storage Remote State)]
-    QA --> STATEQA[(QA State)]
-    UAT --> STATEUAT[(UAT State)]
-    PROD --> STATEPROD[(Production State)]
-
-    MOD --> AZURE[Microsoft Azure Resources]
-```
-
-> GitHub renders Mermaid diagrams directly in Markdown. The diagram above shows the intended Infrastructure-as-Code and promotion flow.
-
----
-
-## 🧩 Repository Architecture
-
-```text
-azure-landing-zone-monolithic-app/
-│
-├── .github/
-│   ├── CODEOWNERS
-│   └── pull_request_template.md
-│
-├── azure-pipelines/
-│   ├── terraform-ci.yml
-│   └── terraform-cd.yml
-│
-├── environments/
-│   ├── dev/
-│   ├── qa/
-│   ├── uat/
-│   └── prod/
-│
-├── modules/
-│   ├── azurerm_application_gateway/
-│   ├── azurerm_resource_group/
-│   ├── azurerm_storage_account/
-│   ├── azurerm_virtual_network/
-│   ├── azurerm_subnet/
-│   └── ...
-│
-├── docs/
-│   ├── Architecture.png
-│   ├── Flow.md
-│   ├── HLD.md
-│   └── LLD.md
-│
-└── .gitignore
-```
-
----
-
-## ☁️ Azure / Terraform Design
-
-| Layer | Implementation |
+| Layer | Current implementation |
 |---|---|
-| Cloud | Microsoft Azure |
-| IaC | Terraform |
-| Provider | AzureRM `4.80.0` |
-| Environments | Dev / QA / UAT / Prod |
-| State | Azure Storage backend |
-| CI | Azure DevOps Pipelines |
-| CD | Azure DevOps multi-stage pipeline |
-| Authentication | Azure CLI / Azure DevOps Service Connection |
-| Security | RBAC, secret variables, approvals, branch controls |
-| Modules | Reusable AzureRM modules |
+| Environment configuration | Dev / QA / UAT / Prod Terraform roots and state key definitions |
+| Core modules | Resource group, storage, VNet and subnet |
+| Other module scaffolds | Application Gateway, load balancer, identity, Key Vault, Windows VM, SQL, monitoring, recovery |
+| CI | Backend-free validation and Checkov security scan in opt-in Azure DevOps |
+| Release | Manual Dev plan only; automatic apply removed |
+| State | Azure Storage backend pattern; tenant-specific details must be replaced and verified |
+| Production | Approval, isolation, identity and operational controls require implementation and testing |
 
-### Current infrastructure building blocks
-
-- Azure Resource Groups
-- Azure Storage Account
-- Blob Container for Terraform state
-- Azure Virtual Network
-- Azure Subnet
-- Application Gateway module foundation
-- Additional reusable Azure resource modules under `modules/`
-
----
-
-## 🔄 Terraform Workflow
+## Structure
 
 ```text
-Developer
-   │
-   ▼
-Feature Branch
-   │
-   ▼
-Pull Request
-   │
-   ▼
-┌─────────────────────────┐
-│ Azure DevOps CI         │
-│                         │
-│ terraform fmt -check    │
-│ terraform init          │
-│ terraform validate      │
-└────────────┬────────────┘
-             │
-             ▼
-       Terraform Plan
-             │
-             ▼
-       Review / Approval
-             │
-             ▼
-       Terraform Apply
-             │
-             ▼
-       Azure Resources
+environments/{dev,qa,uat,prod}/    # Environment roots + state settings
+modules/                         # Reusable AzureRM building blocks
+azure-pipelines/terraform-ci.yml   # Backend-free validation and IaC scan
+azure-pipelines/terraform-cd.yml   # Manual plan-only review template
+docs/                            # Architecture, HLD, LLD, Flow, labs
+security/                        # Security tool configuration scaffolds
+scripts/                         # Helper script scaffolds
+.github/                         # Review templates
 ```
 
----
+## Validate without deployment
 
-## 🚀 CI/CD Pipeline
-
-### CI – Pull Request Validation
-
-The CI pipeline runs on pull requests targeting `main` and validates the Dev Terraform configuration using:
-
-```bash
-terraform fmt -check -recursive
-terraform init -backend=false
-terraform validate
-```
-
-This catches formatting and configuration errors before infrastructure changes are merged.
-
-### CD – Deployment
-
-The CD pipeline performs:
-
-```text
-main
- │
- ▼
-Plan Dev
- │
- ▼
-Apply Dev
- │
- ▼
-QA / UAT promotion
- │
- ▼
-Production approval
- │
- ▼
-Production deployment
-```
-
-The current pipeline intentionally keeps QA/UAT/Production promotion gated until their environment-specific configuration and Azure DevOps approvals are configured.
-
----
-
-## 🔐 Security & Governance
-
-Security is treated as part of the infrastructure workflow rather than an afterthought.
-
-### Implemented repository controls
-
-- No hard-coded Azure subscription ID in the provider configuration
-- Azure authentication through CLI/service connection
-- Secrets should be supplied through Azure DevOps secret variables or secure identity mechanisms
-- Terraform state and plan files are ignored by Git
-- CODEOWNERS added for infrastructure review
-- Pull request security checklist added
-- Production changes are designed around protected Azure DevOps environments
-- Least-privilege RBAC is recommended
-
-### 🚫 Never commit
-
-```text
-*.tfstate
-*.tfplan
-*.auto.tfvars
-passwords
-client secrets
-certificates
-service-principal credentials
-```
-
----
-
-## 🌍 Environment Strategy
-
-| Environment | Purpose | State | Deployment control |
-|---|---|---|---|
-| 🟢 Dev | Development and testing | Isolated Azure backend key | Automatic after successful pipeline flow |
-| 🔵 QA | Functional validation | Dedicated backend key | Controlled promotion |
-| 🟣 UAT | Business/user acceptance | Dedicated backend key | Controlled promotion |
-| 🔴 Prod | Production workload | Dedicated backend key | Manual approval/checks |
-
-Each environment has its own Terraform working directory so state and configuration can be isolated.
-
-> **Important:** QA, UAT, and Prod are currently environment scaffolds. Their Azure backend resources and environment-specific infrastructure must exist/configure correctly before those pipelines are used for real deployments.
-
----
-
-## 🗄️ Remote State
-
-Terraform uses the AzureRM backend pattern so state can be stored centrally in Azure Storage instead of on a developer workstation.
-
-Example Dev state configuration:
-
-```hcl
-backend "azurerm" {
-  resource_group_name  = "dev-infra"
-  storage_account_name = "devinfrastorage042026"
-  container_name       = "devcontainer"
-  key                  = "terraformdev.tfstate"
-}
-```
-
-Production should use a separately protected state store with restricted access, locking, backup/retention controls, and appropriate RBAC.
-
----
-
-## 🧱 Reusable Module Pattern
-
-Environment configuration stays small while Azure resource logic lives inside reusable modules:
-
-```text
-environments/dev/main.tf
-        │
-        ├──────────────► modules/azurerm_resource_group
-        │
-        ├──────────────► modules/azurerm_storage_account
-        │
-        ├──────────────► modules/azurerm_virtual_network
-        │
-        └──────────────► modules/azurerm_subnet
-```
-
-This pattern makes the same infrastructure components reusable across Dev, QA, UAT, and Production without copying resource implementations.
-
----
-
-## 📚 Documentation
-
-Detailed design documentation is maintained under `docs/`:
-
-- **Architecture** – high-level platform structure
-- **HLD** – High-Level Design
-- **LLD** – Low-Level Design
-- **Flow** – infrastructure/deployment flow
-
----
-
-## 🧪 Local Validation
-
-Run Terraform from an environment directory:
+Run from the repo root using Terraform compatible with the environment provider constraints.
 
 ```bash
 cd environments/dev
-terraform init
-terraform fmt -recursive
-terraform validate
-terraform plan
-```
-
-For CI-style validation without accessing the remote backend:
-
-```bash
 terraform fmt -check -recursive
-terraform init -backend=false
+terraform init -backend=false -input=false
 terraform validate
 ```
 
----
+The CI definition validates the Dev root without state or Azure credentials and runs Checkov. Scanner findings must be reviewed; a successful static check is not proof of a deployed resource or a complete security assessment. YAML CI trigger support depends on the repository provider. Configure branch build validation and approvals in Azure DevOps separately.
 
-## 📋 Engineering Checklist
+## Manual review-only plan
 
-- [x] Reusable Terraform modules
-- [x] Environment separation
-- [x] AzureRM provider pinning
-- [x] Remote-state pattern
-- [x] Azure DevOps CI pipeline
-- [x] Azure DevOps CD foundation
-- [x] CODEOWNERS
-- [x] Pull request template
-- [x] Terraform/local `.gitignore`
-- [x] Subscription ID removed from provider code
-- [x] Visual Mermaid architecture
-- [x] HLD / LLD / Flow documentation
-- [ ] Complete QA deployment
-- [ ] Complete UAT deployment
-- [ ] Complete production deployment
-- [ ] Production-grade state storage and access controls
-- [ ] Checkov/tfsec security scanning
-- [ ] Azure Policy / policy-as-code
-- [ ] OIDC / workload identity for CI/CD
-- [ ] Diagnostic settings and centralized monitoring
+The CD template is deliberately manual, requires an approved Azure service connection, and performs a Dev plan; it does not apply or publish a potentially sensitive saved plan. Before running, an owner must review and replace the backend identifiers, validate module code and inputs, confirm the sandbox subscription and authorize the appropriate state access. CI uses no deployment credentials. Do not run this template against production.
 
----
+## Environment and state model
 
-## 🎤 Interview Talking Points
+Each environment has a distinct root and state key. A distinct key alone is not separate identity or infrastructure isolation. Use an approved remote state store with encryption, restricted access, locking, recovery, monitored access, and separate deployment identities. Never commit state, plans, real tenant identifiers or secret inputs.
 
-This project can be explained in an interview as:
+## Acceptance criteria and production roadmap
 
-> **“I designed a modular Azure Landing Zone-style Terraform repository with isolated Dev, QA, UAT and Production environments. Terraform state is separated through Azure Storage backends, reusable modules keep infrastructure DRY, and Azure DevOps handles PR validation and deployment. Security is enforced by keeping credentials out of Git, using Azure service connections/RBAC, and protecting production through approvals and branch controls.”**
+1. Credential-free validation works for the Dev root; triage all scanner findings.
+2. Review the exact Dev plan in an authorized sandbox, with state and scope confirmed.
+3. Validate the other three roots independently. Promote immutable reviewed changes only through protected environments, with approval and rollback evidence.
+4. Implement least-privilege workload identity, private connectivity, observability/diagnostics, policy gates, cost budgets, backup/restore and handover.
 
-### Key topics demonstrated
+## Further design material
 
-- Terraform modules and variables
-- AzureRM provider and remote state
-- Infrastructure environment isolation
-- Azure networking fundamentals
-- Azure DevOps CI/CD
-- Terraform plan/apply lifecycle
-- RBAC and secret management
-- Production governance
-- Infrastructure documentation
+- [HLD](docs/HLD.md) · [LLD](docs/LLD.md) · [Flow](docs/Flow.md)
+- [Production change control](docs/terraform-production-change-control-lab.md)
+- [Terraform state lab](docs/terraform-production-state-lab.md)
+- [DevSecOps pipeline security](docs/devsecops-pipeline-security.md)
+- [AKS production readiness checklist](docs/aks-production-readiness-checklist.md)
 
----
-
-## 🛣️ Roadmap
-
-### Phase 1 – Foundation
-
-- [x] Terraform modules
-- [x] Environment structure
-- [x] Remote-state pattern
-- [x] CI validation
-- [x] CD foundation
-
-### Phase 2 – Security
-
-- [ ] Checkov security scanning
-- [ ] Azure Policy
-- [ ] OIDC/workload identity
-- [ ] Private Endpoints
-- [ ] Private DNS
-
-### Phase 3 – Enterprise Operations
-
-- [ ] Diagnostic settings
-- [ ] Centralized Log Analytics
-- [ ] Azure Monitor alerts
-- [ ] Cost management controls
-- [ ] Backup/DR strategy
-
-### Phase 4 – Production
-
-- [ ] Complete Prod configuration
-- [ ] Protected production environment
-- [ ] Approval/check policies
-- [ ] Disaster recovery testing
-- [ ] Full release promotion Dev → QA → UAT → Prod
-
----
-
-## ⭐ Why This Repository?
-
-This project is intentionally structured to demonstrate more than simply creating Azure resources. It focuses on **how infrastructure is engineered, reviewed, promoted, secured, and maintained across environments**.
-
-**Azure + Terraform + Azure DevOps + Modular IaC + Governance = Enterprise-style Infrastructure Engineering**
-
----
-
-<div align="center">
-
-### Built with ☁️ Azure • 🏗️ Terraform • 🔄 Azure DevOps
-
-</div>
+These are design and learning artifacts. Review them against the actual root modules; no production deployment or customer delivery is claimed.

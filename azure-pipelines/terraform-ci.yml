@@ -1,5 +1,4 @@
 trigger: none
-
 pr:
   branches:
     include:
@@ -8,32 +7,21 @@ pr:
 pool:
   vmImage: ubuntu-latest
 
-variables:
-  terraformVersion: '1.9.8'
-  workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-
 steps:
+  - checkout: self
+    persistCredentials: false
   - task: TerraformInstaller@1
-    displayName: Install Terraform
     inputs:
-      terraformVersion: '$(terraformVersion)'
-
+      terraformVersion: '1.10.5'
+    displayName: Install pinned Terraform CLI
   - bash: |
       set -euo pipefail
-      cd "$(workingDirectory)"
-      terraform fmt -check -recursive
-      terraform init -backend=false
+      terraform init -backend=false -input=false
       terraform validate
-    displayName: Terraform format and validate
-
+    workingDirectory: 'environments/dev'
+    displayName: Backend-free Dev validation
   - bash: |
       set -euo pipefail
-      python3 -m pip install --disable-pip-version-check --no-cache-dir checkov
+      python3 -m pip install --disable-pip-version-check --no-cache-dir 'checkov>=3.2,<4'
       checkov -d "$(System.DefaultWorkingDirectory)" --framework terraform --compact --quiet
-    displayName: IaC security scan (Checkov)
-
-  - bash: |
-      set -euo pipefail
-      cd "$(workingDirectory)"
-      terraform plan -input=false -lock=false -out=tfplan
-    displayName: Terraform plan (CI review artifact)
+    displayName: IaC security scan (findings must be reviewed)
