@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: portfolio-platform
+  namespace: argocd
+spec:
+  sourceRepos:
+    - 'https://github.com/yeshpal-devops/azure-landing-zone-monolithic-app.git'
+  destinations:
+    - server: 'https://kubernetes.default.svc'
+      namespace: portfolio-staging
+    - server: 'https://kubernetes.default.svc'
+      namespace: portfolio-production
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ''
+      kind: Service
